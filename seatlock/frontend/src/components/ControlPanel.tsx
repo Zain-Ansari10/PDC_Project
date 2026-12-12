@@ -3,7 +3,7 @@ import { toast } from "sonner"
 import { Loader2Icon, PlayIcon, Trash2Icon } from "lucide-react"
 
 import { admin, errorMessage } from "@/api/client"
-import type { RushConfig, Settings } from "@/api/types"
+import type { RushConfig, Settings, Show } from "@/api/types"
 import { Segmented } from "@/components/Segmented"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -17,8 +17,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { Switch } from "@/components/ui/switch"
+import { showTime } from "@/lib/format"
 
 type Scenario = "hot" | "spread" | "deadlock" | "hold_pay"
 
@@ -50,12 +52,14 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
 interface Props {
   settings: Settings | null
   rushRunning: boolean
+  shows: Show[]
 }
 
-export function ControlPanel({ settings, rushRunning }: Props) {
+export function ControlPanel({ settings, rushRunning, shows }: Props) {
   const [saving, setSaving] = useState(false)
   const [scenario, setScenario] = useState<Scenario>("hot")
   const [users, setUsers] = useState(200)
+  const [showId, setShowId] = useState("show-1")
   const [resetOpen, setResetOpen] = useState(false)
 
   async function update(patch: Partial<Settings>, msg: string) {
@@ -73,8 +77,9 @@ export function ControlPanel({ settings, rushRunning }: Props) {
   async function startRush() {
     const s = SCENARIOS.find((x) => x.value === scenario)!
     try {
-      await admin.rush({ ...s.cfg, users })
-      toast.info(`${users}-user rush started (${s.label})`)
+      await admin.rush({ ...s.cfg, users, show_id: showId })
+      const movie = shows.find((x) => x.show_id === showId)?.movie ?? showId
+      toast.info(`${users}-user rush started (${s.label})`, { description: movie })
     } catch (e) {
       toast.error(errorMessage(e))
     }
@@ -180,6 +185,26 @@ export function ControlPanel({ settings, rushRunning }: Props) {
               setUsers(SCENARIOS.find((s) => s.value === v)!.users)
             }}
           />
+        </Row>
+        <Row label="Movie">
+          <Select
+            value={showId}
+            onValueChange={(v) => v && setShowId(v)}
+            items={Object.fromEntries(shows.map((x) => [x.show_id, x.movie]))}
+            disabled={rushRunning || shows.length === 0}
+          >
+            <SelectTrigger className="w-full" aria-label="Movie for the rush">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {shows.map((x) => (
+                <SelectItem key={x.show_id} value={x.show_id}>
+                  {x.movie}
+                  <span className="text-xs text-muted-foreground">{showTime(x.starts_at)}</span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </Row>
         <div className="flex gap-2">
           <div className="relative w-28">

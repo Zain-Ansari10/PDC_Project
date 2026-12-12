@@ -11,10 +11,12 @@ from __future__ import annotations
 import argparse
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import threading
 import time
+from urllib.parse import urlparse
 
 from common import config
 
@@ -31,12 +33,33 @@ def _pump(name: str, color: str, proc: subprocess.Popen, logfile) -> None:
     logfile.close()
 
 
+def _ports_in_use(ports: list[int]) -> list[int]:
+    """Ports that something on this machine is already listening on."""
+    busy = []
+    for port in ports:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.settimeout(0.3)
+            if s.connect_ex(("127.0.0.1", port)) == 0:
+                busy.append(port)
+    return busy
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description="Run the SeatLock cluster")
     p.add_argument("--servers", type=int, nargs="*", default=sorted(config.SERVERS))
     p.add_argument("--no-dispatcher", action="store_true")
     p.add_argument("--fresh", action="store_true", help="wipe data/ and logs/ before starting")
     a = p.parse_args()
+
+    # Refuse to start (and above all to wipe data/ and logs/) while another cluster is running:
+    # its servers would lose their log files, and the new processes would fail to bind anyway.
+    ports = [urlparse(config.SERVERS[i]).port or 80 for i in a.servers]
+    if not a.no_dispatcher:
+        ports.append(config.DISPATCHER_PORT)
+    busy = _ports_in_use(ports)
+    if busy:
+        sys.exit(f"Port(s) {', '.join(map(str, busy))} already in use: is SeatLock already running? "
+                 "Stop it first (Ctrl+C in its terminal). Nothing was started or deleted.")
 
     if a.fresh:
         shutil.rmtree(config.DATA_DIR, ignore_errors=True)

@@ -1,8 +1,8 @@
-import { useEffect, useReducer } from "react"
+import { useEffect, useReducer, useState } from "react"
 import { toast } from "sonner"
 
-import { admin } from "@/api/client"
-import type { ClusterView, LoadSample, LogEvent, Results, Settings, Stats, WsMessage } from "@/api/types"
+import { admin, api } from "@/api/client"
+import type { ClusterView, LoadSample, LogEvent, Results, Settings, Show, Stats, WsMessage } from "@/api/types"
 import { useLiveFeed } from "@/api/useLiveFeed"
 import { ConnectionBadge } from "@/components/ConnectionBadge"
 import { ControlPanel } from "@/components/ControlPanel"
@@ -102,6 +102,13 @@ export default function Admin() {
     }
   })
 
+  // The movie list never changes while the cluster runs: fetch it once the dispatcher is reachable.
+  const [shows, setShows] = useState<Show[]>([])
+  const haveShows = shows.length > 0
+  useEffect(() => {
+    if (status === "open" && !haveShows) api.shows().then(setShows).catch(() => undefined)
+  }, [status, haveShows])
+
   // Counters that live in the servers (double bookings, messages per booking) are polled.
   useEffect(() => {
     let alive = true
@@ -149,7 +156,7 @@ export default function Admin() {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3">
-        <ControlPanel settings={settings} rushRunning={state.rushRunning} />
+        <ControlPanel settings={settings} rushRunning={state.rushRunning} shows={shows} />
         <div className="xl:col-span-2">
           <LoadChart samples={state.load} serverIds={serverIds} lbMode={settings?.lb_mode} />
         </div>
@@ -162,7 +169,7 @@ export default function Admin() {
         </div>
       </div>
 
-      <ResultsPanel stats={state.stats} results={state.results} />
+      <ResultsPanel stats={state.stats} results={state.results} shows={shows} />
     </div>
   )
 }

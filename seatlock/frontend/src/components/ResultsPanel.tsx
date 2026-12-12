@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 
-import type { Results, Stats } from "@/api/types"
+import type { Results, Show, Stats } from "@/api/types"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -17,7 +17,8 @@ function Tile({ label, value, sub, alert }: { label: string; value: ReactNode; s
   )
 }
 
-export function ResultsPanel({ stats, results }: { stats: Stats | null; results: Results }) {
+export function ResultsPanel({ stats, results, shows }: { stats: Stats | null; results: Results; shows: Show[] }) {
+  const movie = (id: string | undefined) => shows.find((x) => x.show_id === id)?.movie ?? id ?? "—"
   const doubles = stats?.double_booked_seats ?? null
   const c = stats?.messages.centralized
   const ra = stats?.messages.ricart_agrawala
@@ -58,6 +59,7 @@ export function ResultsPanel({ stats, results }: { stats: Stats | null; results:
             <TableHeader>
               <TableRow>
                 <TableHead>Time</TableHead>
+                <TableHead>Movie</TableHead>
                 <TableHead>Mutex</TableHead>
                 <TableHead>Load balancing</TableHead>
                 <TableHead className="text-right">Users</TableHead>
@@ -71,7 +73,7 @@ export function ResultsPanel({ stats, results }: { stats: Stats | null; results:
             <TableBody>
               {results.rushes.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={9} className="text-center text-muted-foreground">
+                  <TableCell colSpan={10} className="text-center text-muted-foreground">
                     Start a rush from the controls to see results here.
                   </TableCell>
                 </TableRow>
@@ -79,6 +81,7 @@ export function ResultsPanel({ stats, results }: { stats: Stats | null; results:
               {[...results.rushes].reverse().map((r, i) => (
                 <TableRow key={`${r.when}-${i}`}>
                   <TableCell className="text-muted-foreground">{r.when.split(" ")[1]}</TableCell>
+                  <TableCell className="whitespace-nowrap">{movie(r.config.show_id)}</TableCell>
                   <TableCell>
                     {MUTEX_LABEL[r.mutex_mode] ?? r.mutex_mode}
                     {!r.ordered_locking && <span className="text-xs text-muted-foreground"> (unordered)</span>}
