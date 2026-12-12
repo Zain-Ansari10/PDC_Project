@@ -1,0 +1,15 @@
+# Build output
+*.exe
+*.o
+*.obj
+prime_finder
+
+# Editor / OS files
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Python cache (graph scripts)
+__pycache__/
+
+.venv/

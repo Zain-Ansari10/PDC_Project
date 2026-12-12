@@ -1,0 +1,33 @@
+# Optional: run the cluster in containers.
+#   docker compose up --build
+# Note: "Restart S2" from the admin dashboard only works with run_cluster.py (same machine);
+# with Docker use `docker compose start s2` instead.
+x-env: &env
+  SEATLOCK_SERVERS: "1=http://s1:8001,2=http://s2:8002,3=http://s3:8003"
+  SEATLOCK_DISPATCHER_URL: "http://dispatcher:8000"
+  SEATLOCK_DISPATCHER_HOST: "0.0.0.0"
+
+services:
+  dispatcher:
+    build: .
+    command: python -m dispatcher.main
+    environment: *env
+    ports: ["8000:8000"]
+
+  s1:
+    build: .
+    command: python -m server.main --id 1 --host 0.0.0.0
+    environment: *env
+    volumes: ["./data:/app/data", "./logs:/app/logs"]
+
+  s2:
+    build: .
+    command: python -m server.main --id 2 --host 0.0.0.0
+    environment: *env
+    volumes: ["./data:/app/data", "./logs:/app/logs"]
+
+  s3:
+    build: .
+    command: python -m server.main --id 3 --host 0.0.0.0
+    environment: *env
+    volumes: ["./data:/app/data", "./logs:/app/logs"]
