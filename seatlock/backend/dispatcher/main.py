@@ -209,7 +209,7 @@ class Dispatcher:
             timeouts += st["mutex"]["timeouts"]
         per_mode = {m: {"messages": msgs[m], "entries": entries[m],
                         "per_booking": round(msgs[m] / entries[m], 2) if entries[m] else None}
-                    for m in ("centralized", "ricart_agrawala")}
+                    for m in ("centralized", "distributed")}
         return {
             "seats": seat_stats,
             "double_booked_seats": seat_stats.get("double_booked_seats"),

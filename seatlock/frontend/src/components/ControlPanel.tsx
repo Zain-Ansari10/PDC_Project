@@ -113,7 +113,7 @@ export function ControlPanel({ settings, rushRunning, shows }: Props) {
             options={[
               { value: "none", label: "Off" },
               { value: "centralized", label: "Centralized" },
-              { value: "ricart_agrawala", label: "Ricart–Agrawala" },
+              { value: "distributed", label: "Distributed" },
             ]}
             onChange={(v) => update({ mutex_mode: v }, `Mutual exclusion: ${v}`)}
           />

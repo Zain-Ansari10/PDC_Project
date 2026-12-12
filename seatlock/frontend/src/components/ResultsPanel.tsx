@@ -21,7 +21,7 @@ export function ResultsPanel({ stats, results, shows }: { stats: Stats | null; r
   const movie = (id: string | undefined) => shows.find((x) => x.show_id === id)?.movie ?? id ?? "—"
   const doubles = stats?.double_booked_seats ?? null
   const c = stats?.messages.centralized
-  const ra = stats?.messages.ricart_agrawala
+  const ra = stats?.messages.distributed
 
   return (
     <Card>
@@ -44,7 +44,7 @@ export function ResultsPanel({ stats, results, shows }: { stats: Stats | null; r
             sub={c ? `${c.messages} msgs, ${c.entries} bookings` : undefined}
           />
           <Tile
-            label="Msgs / booking (Ricart–Agrawala)"
+            label="Msgs / booking (Distributed)"
             value={ra?.per_booking ?? "–"}
             sub={ra ? `${ra.messages} msgs, ${ra.entries} bookings` : undefined}
           />

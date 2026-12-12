@@ -72,7 +72,7 @@ class Cluster:
 
 async def exp_double_booking(cl: Cluster, users: int) -> tuple[list, list]:
     rows, msgs = [], []
-    for mode in ("none", "centralized", "ricart_agrawala"):
+    for mode in ("none", "centralized", "distributed"):
         await cl.reset()
         await cl.settings(mutex_mode=mode, ordered_locking=True, process_delay_ms=20, lb_mode="work_pool")
         s = await run_rush(RushConfig(users=users, hot_seats=10, base_url=cl.url, seed=42))

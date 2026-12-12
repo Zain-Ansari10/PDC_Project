@@ -1,7 +1,7 @@
 // Shapes returned by the SeatLock dispatcher (see seatlock/backend/README.md).
 
 export type SeatState = "free" | "held" | "booked"
-export type MutexMode = "none" | "centralized" | "ricart_agrawala"
+export type MutexMode = "none" | "centralized" | "distributed"
 export type LbMode = "work_pool" | "round_robin"
 
 export interface Show {
@@ -142,7 +142,7 @@ export interface Stats {
   double_booked_seats: number | null
   extra_bookings: number | null
   duplicate_charges: number | null
-  messages: Record<"centralized" | "ricart_agrawala", ModeMessages>
+  messages: Record<"centralized" | "distributed", ModeMessages>
   duplicates_recognised: number
   lock_timeouts: number
   dispatcher_retries: number

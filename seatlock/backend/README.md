@@ -84,7 +84,7 @@ All tunables are in [common/config.py](common/config.py).
 ```powershell
 python -m simulator.rush --users 200 --mutex none --reset          # double bookings appear
 python -m simulator.rush --users 200 --mutex centralized --reset   # zero
-python -m simulator.rush --users 200 --mutex ricart_agrawala --reset
+python -m simulator.rush --users 200 --mutex distributed --reset
 python -m simulator.experiments     # all scenarios, ~3–4 minutes, needs all 3 servers up
 python -m analysis.plot_results     # graphs -> analysis/results/
 locust -f simulator/locustfile.py --host http://127.0.0.1:8000
@@ -126,7 +126,7 @@ and you are getting the original result.
 | Method & path | Purpose |
 |---|---|
 | `GET /api/admin/servers` | status cards: `{servers: [{id, alive, roles, clock, inflight, completed, drop_replies, slow_ms…}], coordinator, primary, backup}` |
-| `GET/POST /api/admin/settings` | `mutex_mode` (`none`/`centralized`/`ricart_agrawala`), `ordered_locking`, `process_delay_ms`, `hold_ttl`, `lock_timeout`, `lb_mode` (`work_pool`/`round_robin`), `attempt_timeout`, `max_attempts` |
+| `GET/POST /api/admin/settings` | `mutex_mode` (`none`/`centralized`/`distributed`), `ordered_locking`, `process_delay_ms`, `hold_ttl`, `lock_timeout`, `lb_mode` (`work_pool`/`round_robin`), `attempt_timeout`, `max_attempts` |
 | `POST /api/admin/servers/{id}/crash` | "Crash S2" (the process exits) |
 | `POST /api/admin/servers/{id}/restart` | starts the process again (same machine only) |
 | `POST /api/admin/servers/{id}/drop-replies?on=true` | "Drop replies on S3" |

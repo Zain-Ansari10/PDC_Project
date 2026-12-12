@@ -61,7 +61,7 @@ def plot_double_bookings(res: dict, out: Path) -> None:
     if not rows:
         return
     df = pd.DataFrame(rows)
-    labels = {"none": "No locking", "centralized": "Centralized", "ricart_agrawala": "Ricart–Agrawala"}
+    labels = {"none": "No locking", "centralized": "Centralized", "distributed": "Distributed"}
     fig, ax = plt.subplots(figsize=(6, 4))
     bars = ax.bar(df["mutex_mode"].map(labels), df["extra_bookings"].fillna(0), width=0.55,
                   color=SERIES[0], edgecolor="white", linewidth=2)
@@ -77,7 +77,7 @@ def plot_messages(res: dict, out: Path) -> None:
         return
     df = pd.DataFrame(rows)
     n = res.get("servers", 3)
-    labels = {"centralized": "Centralized\n(≤3 per seat)", "ricart_agrawala": f"Ricart–Agrawala\n(2(N−1) = {2 * (n - 1)} per seat)"}
+    labels = {"centralized": "Centralized\n(≤3 per seat)", "distributed": f"Distributed\n(2(N−1) = {2 * (n - 1)} per seat)"}
     fig, ax = plt.subplots(figsize=(6, 4))
     bars = ax.bar(df["mutex_mode"].map(labels), df["per_booking"], width=0.5, color=SERIES[0],
                   edgecolor="white", linewidth=2)

@@ -8,7 +8,7 @@ Three modes, switchable at runtime from the admin dashboard:
                       queue ordered by (Lamport ts, server id). It replies OK when the seat
                       is free, queues the request otherwise, and sends OK to the next
                       requester on release. ~3 messages per seat (request, OK, release).
-  ricart_agrawala  -- broadcast REQUEST(seat, ts, id) to every live server and enter
+  distributed  -- broadcast REQUEST(seat, ts, id) to every live server and enter
                       after OK from all of them. A server defers its OK while it holds the
                       seat, or while it wants it with a smaller (ts, id). 2(N-1) messages.
 
@@ -355,13 +355,13 @@ class MutexManager:
         self.ra_pending[r] = pending
         event = self.ra_event[r] = asyncio.Event()
         self.node.events.log("MUTEX_REQUEST", f"S{self.node.id} broadcast REQUEST({seat}, ts={ts}) to {targets}",
-                             ts=ts, show_id=show_id, seat=seat, mode="ricart_agrawala", to=targets)
+                             ts=ts, show_id=show_id, seat=seat, mode="distributed", to=targets)
 
         async def ask(peer: int) -> None:
             for attempt in range(3):
                 if self.ra_ts.get(r) != ts or not self.node.is_alive(peer):
                     return
-                self.messages["ricart_agrawala"] += 1
+                self.messages["distributed"] += 1
                 try:
                     resp = await self.node.http.post(peer, "/request",
                                                      {"kind": "ra", "resource": r, "ts": ts, "req_ts": ts})
@@ -402,7 +402,7 @@ class MutexManager:
                                  f"S{self.node.id} deferred S{sender} for {seat} ({state}, mine={mine[0]} < theirs={req_ts})",
                                  show_id=show_id, seat=seat, to=sender, req_ts=req_ts)
             return False
-        self.messages["ricart_agrawala"] += 1
+        self.messages["distributed"] += 1
         self.node.events.log("MUTEX_OK", f"S{self.node.id} OK to S{sender} for {seat}",
                              show_id=show_id, seat=seat, to=sender, req_ts=req_ts)
         return True
@@ -423,7 +423,7 @@ class MutexManager:
         deferred = self.ra_deferred.pop(r, [])
         show_id, seat = seat_of(r)
         for sender, req_ts in deferred:
-            self.messages["ricart_agrawala"] += 1
+            self.messages["distributed"] += 1
             self.node.events.log("MUTEX_OK", f"S{self.node.id} sent deferred OK to S{sender} for {seat}",
                                  show_id=show_id, seat=seat, to=sender, req_ts=req_ts)
             asyncio.create_task(self._send_ok(sender, r, req_ts))

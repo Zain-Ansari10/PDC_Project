@@ -25,7 +25,7 @@ export function mmss(totalSeconds: number): string {
 export const MUTEX_LABEL: Record<string, string> = {
   none: "No locking",
   centralized: "Centralized",
-  ricart_agrawala: "Ricart–Agrawala",
+  distributed: "Distributed",
 }
 
 export const LB_LABEL: Record<string, string> = {

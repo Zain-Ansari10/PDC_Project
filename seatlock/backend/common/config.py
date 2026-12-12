@@ -65,14 +65,14 @@ QUEUE_TIMEOUT = _float("SEATLOCK_QUEUE_TIMEOUT", 45.0)       # give up on a queu
 # Runtime settings every booking server starts with. The dispatcher pushes the
 # cluster-wide values to all servers (POST /config) so they always agree.
 DEFAULT_SETTINGS: dict = {
-    "mutex_mode": "centralized",   # "none" | "centralized" | "ricart_agrawala"
+    "mutex_mode": "centralized",   # "none" | "centralized" | "distributed"
     "ordered_locking": True,       # acquire seat locks in sorted order (prevents deadlock)
     "process_delay_ms": 20,        # artificial gap between "check seat" and "write seat" (race window)
     "hold_ttl": HOLD_TTL_SECONDS,
     "lock_timeout": 10.0,          # give up acquiring locks after this (deadlock detection)
 }
 
-MUTEX_MODES = ("none", "centralized", "ricart_agrawala")
+MUTEX_MODES = ("none", "centralized", "distributed")
 
 
 def server_port(server_id: int) -> int:
