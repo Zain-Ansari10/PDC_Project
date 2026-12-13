@@ -3,7 +3,9 @@ import axios, { AxiosError } from "axios"
 import type {
   BookingResult,
   ClusterView,
+  FailoverConfig,
   HoldResult,
+  LamportEntry,
   LoadSample,
   LogEvent,
   Results,
@@ -96,10 +98,17 @@ export const admin = {
   dropReplies: (id: number, on: boolean) =>
     http.post(`/api/admin/servers/${id}/drop-replies`, null, { params: { on } }).then((r) => r.data),
   slow: (id: number, ms: number) => http.post(`/api/admin/servers/${id}/slow`, null, { params: { ms } }).then((r) => r.data),
+  failover: (cfg: FailoverConfig) => http.post("/api/admin/failover", cfg).then((r) => r.data),
   rush: (cfg: RushConfig) => http.post("/api/admin/rush", cfg).then((r) => r.data),
   stats: () => http.get<Stats>("/api/admin/stats").then((r) => r.data),
   results: () => http.get<Results>("/api/admin/results").then((r) => r.data),
   events: (limit = 300) => http.get<{ events: LogEvent[] }>("/api/admin/events", { params: { limit } }).then((r) => r.data.events),
+  lamport: (limit = 300, q?: string) =>
+    http
+      .get<{ entries: LamportEntry[]; clocks: Record<string, number> }>("/api/admin/lamport", {
+        params: { limit, ...(q ? { q } : {}) },
+      })
+      .then((r) => r.data),
   load: () => http.get<{ history: LoadSample[] }>("/api/admin/load").then((r) => r.data.history),
   reset: (clearResults = false) =>
     http.post("/api/admin/reset", null, { params: { clear_results: clearResults } }).then((r) => r.data),

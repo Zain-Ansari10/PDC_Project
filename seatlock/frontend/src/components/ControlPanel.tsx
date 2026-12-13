@@ -52,10 +52,12 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
 interface Props {
   settings: Settings | null
   rushRunning: boolean
+  /** Another simulation is running: the rush button is disabled without saying "Rush running". */
+  blocked?: boolean
   shows: Show[]
 }
 
-export function ControlPanel({ settings, rushRunning, shows }: Props) {
+export function ControlPanel({ settings, rushRunning, blocked = false, shows }: Props) {
   const [saving, setSaving] = useState(false)
   const [scenario, setScenario] = useState<Scenario>("hot")
   const [users, setUsers] = useState(200)
@@ -221,7 +223,7 @@ export function ControlPanel({ settings, rushRunning, shows }: Props) {
               users
             </span>
           </div>
-          <Button className="flex-1" disabled={rushRunning} onClick={startRush}>
+          <Button className="flex-1" disabled={rushRunning || blocked} onClick={startRush}>
             {rushRunning ? <Loader2Icon className="animate-spin" /> : <PlayIcon />}
             {rushRunning ? "Rush running…" : `Start ${users}-user rush`}
           </Button>

@@ -8,6 +8,16 @@
       "port": 8000
     },
     {
+      "name": "seatlock-backend-test",
+      "runtimeExecutable": "seatlock/backend/.venv/Scripts/python.exe",
+      "runtimeArgs": ["seatlock/backend/run_cluster.py"],
+      "env": {
+        "SEATLOCK_DATA_DIR": "C:/PDC_project/seatlock/backend/.testdata/data",
+        "SEATLOCK_LOG_DIR": "C:/PDC_project/seatlock/backend/.testdata/logs"
+      },
+      "port": 8000
+    },
+    {
       "name": "seatlock-frontend",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "seatlock/frontend", "run", "dev"],

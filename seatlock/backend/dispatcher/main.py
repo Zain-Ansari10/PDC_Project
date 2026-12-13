@@ -61,6 +61,8 @@ class Dispatcher:
         self.measurements: list[dict] = []   # crash -> new coordinator / primary timings
         self.pending_crashes: list[dict] = []
         self.rush_task: asyncio.Task | None = None
+        self.failovers: list[dict] = []      # finished failover simulations
+        self.failover_task: asyncio.Task | None = None
         self._tasks: list[asyncio.Task] = []
 
     # ================================================================== lifecycle
@@ -141,6 +143,13 @@ class Dispatcher:
         for e in self.events:
             if e.get("event") == "CRASH_DETECTED" and e.get("peer") == crash["server"] and e["wall"] >= crash["t_crash"]:
                 return round(e["wall"] - crash["t_crash"], 2)
+        return None
+
+    def busy(self) -> str | None:
+        if self.rush_task and not self.rush_task.done():
+            return "a rush is running"
+        if self.failover_task and not self.failover_task.done():
+            return "a failover simulation is running"
         return None
 
     def primary_id(self) -> int | None:
@@ -389,6 +398,25 @@ async def admin_events(limit: int = Query(300, le=2000), sort: str = "lamport"):
     return {"events": events}
 
 
+@app.get("/api/admin/lamport")
+async def admin_lamport(limit: int = Query(300, ge=10, le=2000), q: str | None = None):
+    """Every server's recent Lamport clock changes merged into one (timestamp, server ID) order."""
+    async def fetch(s: ServerInfo) -> dict | None:
+        try:
+            r = await D.admin.get(f"{s.url}/lamport", params={"limit": limit, **({"q": q} if q else {})}, timeout=2.0)
+            return r.json()
+        except (httpx.HTTPError, ValueError):
+            return None
+
+    replies = [r for r in await asyncio.gather(*(fetch(s) for s in D.servers.values() if s.alive)) if r]
+    # A busy server's window covers less Lamport time than a quiet one's. Start the merged table where
+    # every full window has data, so no column looks empty just because its older rows were cut off.
+    cutoff = max((r["entries"][0]["after"] for r in replies if len(r["entries"]) >= limit), default=0)
+    entries = [{**e, "server": r["server"]} for r in replies for e in r["entries"] if e["after"] >= cutoff]
+    entries.sort(key=lambda e: (e["after"], e["server"], e["seq"]))
+    return {"entries": entries[-limit:], "clocks": {r["server"]: r["clock"] for r in replies}}
+
+
 @app.get("/api/admin/load")
 async def admin_load():
     return {"history": list(D.pool.history)}
@@ -396,7 +424,7 @@ async def admin_load():
 
 @app.get("/api/admin/results")
 async def admin_results():
-    return {"rushes": D.results, "measurements": D.measurements}
+    return {"rushes": D.results, "measurements": D.measurements, "failovers": D.failovers}
 
 
 @app.post("/api/admin/reset")
@@ -408,6 +436,7 @@ async def admin_reset(clear_results: bool = False):
     if clear_results:
         D.results.clear()
         D.measurements.clear()
+        D.failovers.clear()
     D.hub.publish("seats", {"type": "seats", "updates": [{"show_id": "*", "seat_id": "*", "state": "reset"}]})
     return {"ok": True, "primary": res}
 
@@ -417,8 +446,8 @@ async def admin_rush(payload: dict | None = Body(default=None)):
     """Start the rush simulator in the background (e.g. "Start 200-user rush")."""
     from simulator.rush import RushConfig, run_rush  # local import: simulator is optional
 
-    if D.rush_task and not D.rush_task.done():
-        raise HTTPException(409, "a rush is already running")
+    if D.busy():
+        raise HTTPException(409, f"{D.busy()}: wait for it to finish")
     cfg = RushConfig(**{k: v for k, v in (payload or {}).items() if k in RushConfig.__dataclass_fields__})
     cfg.base_url = f"http://127.0.0.1:{LISTEN_PORT}"
 
@@ -436,6 +465,40 @@ async def admin_rush(payload: dict | None = Body(default=None)):
     return {"ok": True, "config": cfg.__dict__}
 
 
+@app.post("/api/admin/failover")
+async def admin_failover(payload: dict | None = Body(default=None)):
+    """Run the failover simulation in the background: steady traffic, a scheduled crash, a restart."""
+    from simulator.failover import FailoverConfig, run_failover
+
+    if D.busy():
+        raise HTTPException(409, f"{D.busy()}: wait for it to finish")
+    fields = FailoverConfig.__dataclass_fields__
+    cfg = FailoverConfig(**{k: v for k, v in (payload or {}).items() if k in fields and k != "base_url"})
+    cfg.target = str(cfg.target)
+    cfg.base_url = f"http://127.0.0.1:{LISTEN_PORT}"
+    try:
+        cfg.validate()
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    if any(not s.alive for s in D.servers.values()):
+        raise HTTPException(409, "start every server first (a crashed server is still down)")
+
+    def emit(e: dict) -> None:
+        D.hub.publish("failover", {"type": "failover", **e})
+
+    async def go():
+        try:
+            summary = await run_failover(cfg, emit)
+        except Exception as e:  # surface failures on the dashboard
+            emit({"status": "error", "error": str(e) or repr(e)})
+            return
+        D.failovers.append(summary)
+        emit({"status": "done", "summary": summary})
+
+    D.failover_task = asyncio.create_task(go())
+    return {"ok": True}
+
+
 # ====================================================================== WebSocket
 @app.websocket("/ws")
 async def ws(websocket: WebSocket, topics: str | None = None):
@@ -449,7 +512,8 @@ async def ws(websocket: WebSocket, topics: str | None = None):
         **D.view(),
         "events": sorted(list(D.events)[-200:], key=lambda e: (e.get("ts", 0), e.get("server", 0))),
         "load": list(D.pool.history)[-60:],
-        "results": {"rushes": D.results[-20:], "measurements": D.measurements[-20:]},
+        "results": {"rushes": D.results[-20:], "measurements": D.measurements[-20:],
+                    "failovers": D.failovers[-10:]},
     })
     try:
         while True:

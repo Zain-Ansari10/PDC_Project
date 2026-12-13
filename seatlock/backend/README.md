@@ -86,6 +86,7 @@ python -m simulator.rush --users 200 --mutex none --reset          # double book
 python -m simulator.rush --users 200 --mutex centralized --reset   # zero
 python -m simulator.rush --users 200 --mutex distributed --reset
 python -m simulator.experiments     # all scenarios, ~3–4 minutes, needs all 3 servers up
+python -m simulator.failover --target coordinator --rate 8   # steady traffic, crash at 10 s, restart at 25 s
 python -m analysis.plot_results     # graphs -> analysis/results/
 locust -f simulator/locustfile.py --host http://127.0.0.1:8000
 pytest
@@ -135,10 +136,12 @@ and you are getting the original result.
 | `GET /api/admin/stats` | double-booking counter, messages per booking per mode, duplicates recognised, retries |
 | `GET /api/admin/results` | finished rushes + crash/election measurements |
 | `GET /api/admin/events?limit=300` | event log sorted by Lamport timestamp |
+| `GET /api/admin/lamport?limit=300&q=A-5` | every Lamport clock change (local / send / receive, before → after, received ts) on all servers, in (timestamp, server) order |
+| `POST /api/admin/failover` | failover simulation: `{target: "coordinator"\|"primary"\|"backup"\|"1".., rate: 8, duration_s: 40, crash_at_s: 10, restart_at_s: 25\|null}`; progress and summary on the `failover` WebSocket topic |
 | `GET /api/admin/load` | requests per server per second (last 10 minutes) |
 | `POST /api/admin/reset` | clear the seat map on every server (`?clear_results=true` also clears results) |
 
-### WebSocket `ws://127.0.0.1:8000/ws?topics=seats,servers,events,election,load,retry,rush,measurement,settings`
+### WebSocket `ws://127.0.0.1:8000/ws?topics=seats,servers,events,election,load,retry,rush,measurement,settings,failover`
 
 Leave out `topics` to get everything. The customer app usually only needs `seats,retry`.
 The first message is `{"type": "hello", settings, servers, coordinator, primary, backup, events, load, results}`.

@@ -198,9 +198,87 @@ export interface Measurement {
   new_primary: number | null
 }
 
+export type FailoverTarget = "coordinator" | "primary" | "backup" | "1" | "2" | "3"
+
+export interface FailoverConfig {
+  duration_s?: number
+  rate?: number
+  crash_at_s?: number
+  restart_at_s?: number | null
+  target?: FailoverTarget
+}
+
+export type FailoverPhaseName = "before" | "outage" | "after"
+
+export interface FailoverPhase {
+  name: FailoverPhaseName
+  from_s: number
+  to_s: number
+  requests: number
+  answered: number
+  failed: number
+  redirected: number
+  by_server: Record<string, number>
+  avg_latency_ms: number | null
+  throughput_rps: number | null
+}
+
+export interface FailoverSummary {
+  when: string
+  config: Required<FailoverConfig>
+  lb_mode: LbMode
+  mutex_mode: MutexMode
+  server: number | null
+  roles: string[]
+  crash_at_s: number | null
+  restart_at_s: number | null
+  rejoined_at_s: number | null
+  detect_s: number | null
+  recovered_after_s: number | null
+  new_coordinator: number | null
+  new_primary: number | null
+  duration_s: number
+  requests: number
+  answered: number
+  failed: number
+  redirected: number
+  bookings: number
+  redirects: Record<string, number>
+  max_gap_s: number
+  phases: FailoverPhase[]
+  timeline: Record<string, number>[]
+  new_double_bookings: number | null
+}
+
+export type FailoverMessage =
+  | { type: "failover"; status: "running"; config: Required<FailoverConfig>; target: number; roles: string[] }
+  | {
+      type: "failover"
+      status: "phase"
+      kind: "crash" | "restart" | "rejoined"
+      phase: FailoverPhaseName
+      t: number
+      wall: number
+      server: number
+      message: string
+    }
+  | {
+      type: "failover"
+      status: "progress"
+      t: number
+      phase: FailoverPhaseName
+      sent: number
+      answered: number
+      failed: number
+      redirected: number
+    }
+  | { type: "failover"; status: "done"; summary: FailoverSummary }
+  | { type: "failover"; status: "error"; error: string }
+
 export interface Results {
   rushes: RushSummary[]
   measurements: Measurement[]
+  failovers?: FailoverSummary[]
 }
 
 export interface SeatUpdate {
@@ -211,6 +289,23 @@ export interface SeatUpdate {
   hold_id: string | null
   ts?: number
   server?: number
+}
+
+/** One change of one server's Lamport clock (local tick, message send or message receive). */
+export interface LamportEntry {
+  seq: number
+  server: number
+  op: "local" | "send" | "receive"
+  before: number
+  after: number
+  /** Timestamp carried by the received message (receive rows only). */
+  received: number | null
+  note: string | null
+  wall: number
+  peer?: number
+  kind?: string
+  seat?: string
+  event?: string
 }
 
 export type WsMessage =
@@ -224,3 +319,4 @@ export type WsMessage =
   | { type: "rush"; status: "running" | "done" | "error"; summary?: RushSummary; error?: string }
   | ({ type: "measurement" } & Measurement)
   | { type: "settings"; settings: Settings }
+  | FailoverMessage

@@ -85,13 +85,16 @@ class Node:
             self.events.log("CRASH_DETECTED", f"S{self.id} marks S{sid} as crashed ({reason})", peer=sid)
             asyncio.create_task(self.on_peer_dead(sid))
 
-    def receive(self, payload: dict) -> int:
+    def receive(self, payload: dict, kind: str = "message") -> int:
         """Lamport update + liveness for every incoming peer message."""
         sender = payload.get("sender")
         if isinstance(sender, int):
             self.note_contact(sender)
         if "ts" in payload:
-            return self.clock.update(payload["ts"])
+            seat = str(payload["resource"]).split(":", 1)[-1] if payload.get("resource") else None
+            what = f"{kind} {seat}" if seat else kind
+            return self.clock.update(payload["ts"], f"received {what} from S{sender}",
+                                     peer=sender, kind=kind, seat=seat)
         return self.clock.time
 
     # ================================================================== reactions

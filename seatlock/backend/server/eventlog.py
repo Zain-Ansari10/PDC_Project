@@ -64,8 +64,12 @@ class EventLog:
     def log(self, event: str, msg: str = "", *, ts: int | None = None,
             show_id: str | None = None, seat: str | None = None, **detail: Any) -> dict:
         """Record one event. `ts` defaults to a fresh clock tick (a local event)."""
+        note = msg or event
+        op = "send" if detail.get("to") is not None else None  # e.g. MUTEX_REQUEST: the tick stamps a message
         if ts is None:
-            ts = self.node.clock.tick()
+            ts = self.node.clock.tick(note, op=op or "local", event=event, seat=seat)
+        else:
+            self.node.clock.label(ts, note, op=op, event=event, seat=seat)
         record = {
             "ts": ts,
             "wall": round(time.time(), 4),

@@ -20,7 +20,7 @@ import json
 
 from fastapi import WebSocket
 
-ALL_TOPICS = {"seats", "servers", "events", "election", "load", "retry", "rush", "measurement", "settings"}
+ALL_TOPICS = {"seats", "servers", "events", "election", "load", "retry", "rush", "measurement", "settings", "failover"}
 
 
 class Hub:

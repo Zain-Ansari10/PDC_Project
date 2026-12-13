@@ -119,7 +119,7 @@ def create_app(server_id: int) -> FastAPI:
     # ================================================================== heartbeat
     @app.post("/heartbeat")
     async def heartbeat(payload: dict):
-        node.receive(payload)
+        node.receive(payload, "HEARTBEAT")
         sender = payload.get("sender")
         node.absorb_gossip(sender, payload)
         return {"id": node.id, "coordinator": node.coordinator, "roles": node.roles.as_dict(),
@@ -128,7 +128,7 @@ def create_app(server_id: int) -> FastAPI:
     # ================================================================== mutual exclusion
     @app.post("/request")
     async def mutex_request(payload: dict):
-        node.receive(payload)
+        node.receive(payload, "REQUEST")
         r, sender, ts = payload["resource"], payload["sender"], payload["ts"]
         if payload.get("kind") == "ra":
             return stamp({"ok": node.mutex.on_ra_request(r, sender, payload.get("req_ts", ts))})
@@ -141,7 +141,7 @@ def create_app(server_id: int) -> FastAPI:
 
     @app.post("/ok")
     async def mutex_ok(payload: dict):
-        node.receive(payload)
+        node.receive(payload, "OK")
         r = payload["resource"]
         if payload.get("kind") == "ra":
             node.mutex.on_ra_ok(r, payload["sender"], payload["req_ts"])
@@ -150,7 +150,7 @@ def create_app(server_id: int) -> FastAPI:
 
     @app.post("/release")
     async def mutex_release(payload: dict):
-        node.receive(payload)
+        node.receive(payload, "RELEASE")
         await node.mutex.coord_release(payload["resource"], payload["req_key"])
         return stamp({"ok": True})
 
@@ -161,33 +161,33 @@ def create_app(server_id: int) -> FastAPI:
     # ================================================================== election
     @app.post("/election")
     async def election(payload: dict):
-        node.receive(payload)
+        node.receive(payload, "ELECTION")
         asyncio.create_task(node.election.on_election(payload))  # forward without blocking the sender
         return stamp({"ok": True})
 
     @app.post("/coordinator")
     async def coordinator(payload: dict):
-        node.receive(payload)
+        node.receive(payload, "COORDINATOR")
         asyncio.create_task(node.election.on_coordinator(payload))
         return stamp({"ok": True})
 
     # ================================================================== replication
     @app.post("/roles")
     async def roles(payload: dict):
-        node.receive(payload)
+        node.receive(payload, "ROLES")
         node.apply_roles(Roles.from_dict(payload), source=f"S{payload.get('sender')}")
         return stamp({"ok": True, "roles": node.roles.as_dict()})
 
     @app.post("/apply")
     async def apply(payload: dict):
-        node.receive(payload)
+        node.receive(payload, "APPLY")
         if node.roles.primary != node.id:
             return stamp({"status": "not_primary", "roles": node.roles.as_dict()})
         return stamp(await node.replication.apply_as_primary(payload["ops"]))
 
     @app.post("/replicate")
     async def replicate(payload: dict):
-        node.receive(payload)
+        node.receive(payload, "REPLICATE")
         return stamp(await node.replication.on_replicate(int(payload["seq"]), payload["ops"]))
 
     @app.get("/snapshot")
@@ -224,6 +224,11 @@ def create_app(server_id: int) -> FastAPI:
     @app.get("/bookings")
     async def bookings():
         return {"server": node.id, "bookings": node.storage.all_bookings()}
+
+    @app.get("/lamport")
+    async def lamport(limit: int = Query(300, le=4000), q: str | None = None):
+        """Recent Lamport clock changes (local tick, send, receive) for the dashboard's clock table."""
+        return {"server": node.id, "clock": node.clock.time, "entries": node.clock.recent(limit, q)}
 
     @app.get("/events")
     async def events(limit: int = Query(200, le=1000)):

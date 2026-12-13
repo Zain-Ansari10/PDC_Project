@@ -45,6 +45,9 @@ class RingElection:
     async def _send_around(self, path: str, payload: dict) -> int | None:
         """Send to the first live successor. Returns its ID, or None if we are alone."""
         kind = "ELECTION" if path == "/election" else "COORDINATOR"
+        # Each hop is a new message: drop the previous hop's sender and Lamport stamp so
+        # PeerClient.post stamps it with this server's ID and a fresh tick.
+        payload = {k: v for k, v in payload.items() if k not in ("sender", "ts")}
         # Try each successor in ring order, even ones our heartbeat view thinks are down
         # (they may simply not have been probed yet). A successor is skipped only when
         # the message actually fails.
